@@ -162,7 +162,8 @@ export class Stage {
     });
     this.self = createCharacter(identity.appearance);
     this.self.group.traverse((o) => {
-      o.castShadow = true;
+      // A part may opt out of casting by setting `userData.castShadow = false`.
+      o.castShadow = o.userData.castShadow !== false;
       o.receiveShadow = true;
     });
     this.seat.add(this.self.group);

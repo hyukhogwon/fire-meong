@@ -119,6 +119,7 @@ export class FireAudio {
       this.started = true;
       this.fireStartedAt = at;
       void this.loadWind(ctx);
+      void this.loadGuitar(ctx);
       if (!waitForRain) {
         void loadRain().then((buffer) => {
           if (!buffer || this.ctx !== ctx || !this.started) return;
@@ -141,6 +142,22 @@ export class FireAudio {
     } catch (e) {
       this.closeContext();
       throw e;
+    }
+  }
+  /** Optional accompaniment: failure never blocks the campfire. */
+  private async loadGuitar(ctx: AudioContext): Promise<void> {
+    try {
+      const response = await fetch(
+        `${import.meta.env.BASE_URL}audio/guitar.m4a`,
+      );
+      if (!response.ok) throw Error("기타 음원을 불러오지 못했어요.");
+      const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+      if (this.ctx !== ctx || !this.started || !this.master) return;
+      const layer = new LoopLayer(ctx, buffer, this.master);
+      this.layers.push(layer);
+      layer.start(ctx.currentTime + 0.15);
+    } catch (error) {
+      if (this.ctx === ctx) console.warn("guitar unavailable", error);
     }
   }
   /** Wind gust start times, exposed for verification. */

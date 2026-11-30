@@ -88,3 +88,51 @@ describe("간헐적인 바람 돌풍", () => {
     ]);
   });
 });
+
+describe("기타 반주", () => {
+  it("불이 시작된 뒤 선택적으로 기타 반복 레이어를 시작한다", async () => {
+    const starts: number[] = [];
+    const param = {
+      setValueCurveAtTime() {},
+    };
+    const ctx = {
+      currentTime: 4,
+      decodeAudioData: async () => ({ duration: 141.594 }),
+      createGain: () => ({
+        gain: param,
+        connect(node: unknown) {
+          return node;
+        },
+        disconnect() {},
+      }),
+      createBufferSource() {
+        return {
+          buffer: null,
+          onended: null,
+          connect(node: unknown) {
+            return node;
+          },
+          disconnect() {},
+          start(at: number) {
+            starts.push(at);
+          },
+          stop() {},
+        };
+      },
+    };
+    vi.stubGlobal("fetch", async () => ({
+      ok: true,
+      arrayBuffer: async () => new ArrayBuffer(1),
+    }));
+    const audio = new FireAudio(
+      () => {},
+      () => {},
+    );
+    Object.assign(audio, { ctx, started: true, master: {} });
+
+    await Reflect.get(audio, "loadGuitar").call(audio, ctx);
+
+    expect(starts).toHaveLength(2);
+    expect(starts[0]).toBeCloseTo(4.15);
+  });
+});

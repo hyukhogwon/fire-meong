@@ -159,7 +159,7 @@ export function App() {
       <canvas
         ref={canvas}
         className="scene"
-        aria-label="별이 뜬 숲속의 모닥불, 캠퍼와 잠든 골든 리트리버"
+        aria-label="별이 뜬 숲속의 모닥불, 기타를 든 캠퍼와 잠든 골든 리트리버"
       />
       <header className="brand">
         <span className="brand-symbol">✦</span>
@@ -254,7 +254,7 @@ export function App() {
               작은 불 하나.
             </h2>
             <p className="welcome-copy">
-              타닥타닥 장작 소리와 풀벌레 소리.
+              타닥타닥 장작과 풀벌레, 잔잔한 기타 소리.
               <br />
               별이 뜬 숲에서 잠시 쉬어가세요.
             </p>

@@ -36,6 +36,15 @@ button {
   cursor: pointer;
   border: 0;
 }
+.audio-controls {
+  position: fixed;
+  top: 30px;
+  right: 32px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 .volume {
   background: var(--glass);
   -webkit-backdrop-filter: blur(6px);
@@ -45,9 +54,6 @@ button {
   gap: 6px;
   padding: 0 12px 0 2px;
   display: flex;
-  position: fixed;
-  top: 16px;
-  right: 16px;
 }
 .volume-range {
   width: 120px;
@@ -66,6 +72,20 @@ button {
 }
 .volume-mute[aria-pressed="true"] {
   background: #ffb02e1a;
+}
+.guitar-toggle {
+  min-height: 34px;
+  border: 1px solid #ffffff12;
+  border-radius: 999px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  color: var(--ink);
+  font-size: 12px;
+}
+.guitar-toggle[aria-pressed="false"] {
+  color: #c0c4ce;
+  opacity: 0.78;
 }
 .activity-trigger {
   position: fixed;
@@ -349,9 +369,6 @@ button {
   color: #c0c4ce90;
 }
 .volume {
-  z-index: 2;
-  top: 30px;
-  right: 32px;
   border: 1px solid #ffffff12;
 }
 .welcome {
@@ -447,7 +464,7 @@ button:not(:disabled):hover {
   .brand p {
     display: none;
   }
-  .volume {
+  .audio-controls {
     top: 20px;
     right: 20px;
   }

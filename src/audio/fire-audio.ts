@@ -18,6 +18,8 @@ export class FireAudio {
   private rainUnavailable = false;
   private rainGain: GainNode | null = null;
   private cricketGain: GainNode | null = null;
+  private guitarGain: GainNode | null = null;
+  private guitarOn = true;
   private windGain: GainNode | null = null;
   private windBuffer: AudioBuffer | null = null;
   private windStarted = false;
@@ -50,6 +52,7 @@ export class FireAudio {
         boost = ctx.createGain(),
         cricket = ctx.createGain(),
         rain = ctx.createGain(),
+        guitar = ctx.createGain(),
         wind = ctx.createGain(),
         limiter = ctx.createDynamicsCompressor();
       this.master = master;
@@ -57,7 +60,9 @@ export class FireAudio {
       master.gain.value = volumeToGain(volume);
       this.cricketGain = cricket;
       this.rainGain = rain;
+      this.guitarGain = guitar;
       this.windGain = wind;
+      guitar.gain.value = this.guitarOn ? 1 : 0;
       wind.gain.value = WIND_MIX;
       limiter.threshold.value = -3;
       limiter.knee.value = 0;
@@ -67,6 +72,7 @@ export class FireAudio {
       boost.connect(master);
       cricket.connect(master);
       rain.connect(master);
+      guitar.connect(master);
       wind.connect(master);
       master.connect(limiter).connect(ctx.destination);
       const load = async (name: string, mp3Only = false) => {
@@ -152,8 +158,8 @@ export class FireAudio {
       );
       if (!response.ok) throw Error("기타 음원을 불러오지 못했어요.");
       const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
-      if (this.ctx !== ctx || !this.started || !this.master) return;
-      const layer = new LoopLayer(ctx, buffer, this.master);
+      if (this.ctx !== ctx || !this.started || !this.guitarGain) return;
+      const layer = new LoopLayer(ctx, buffer, this.guitarGain);
       this.layers.push(layer);
       layer.start(ctx.currentTime + 0.15);
     } catch (error) {
@@ -242,6 +248,15 @@ export class FireAudio {
         0.05,
       );
   }
+  setGuitar(on: boolean) {
+    this.guitarOn = on;
+    if (this.ctx && this.guitarGain)
+      this.guitarGain.gain.setTargetAtTime(
+        on ? 1 : 0,
+        this.ctx.currentTime,
+        0.05,
+      );
+  }
   boost() {
     if (!this.ctx || !this.boostGain) return;
     const now = this.ctx.currentTime,
@@ -274,6 +289,7 @@ export class FireAudio {
     this.rainUnavailable = false;
     this.rainGain = null;
     this.cricketGain = null;
+    this.guitarGain = null;
     this.windGain = null;
     this.releaseSession?.();
     this.releaseSession = null;

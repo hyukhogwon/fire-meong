@@ -90,6 +90,29 @@ describe("간헐적인 바람 돌풍", () => {
 });
 
 describe("기타 반주", () => {
+  it("기타 GainNode만 켜고 끈다", () => {
+    const targets: number[] = [];
+    const audio = new FireAudio(
+      () => {},
+      () => {},
+    );
+    Object.assign(audio, {
+      ctx: { currentTime: 3 },
+      guitarGain: {
+        gain: {
+          setTargetAtTime(value: number) {
+            targets.push(value);
+          },
+        },
+      },
+    });
+
+    audio.setGuitar(false);
+    audio.setGuitar(true);
+
+    expect(targets).toEqual([0, 1]);
+  });
+
   it("불이 시작된 뒤 선택적으로 기타 반복 레이어를 시작한다", async () => {
     const starts: number[] = [];
     const param = {
@@ -128,7 +151,7 @@ describe("기타 반주", () => {
       () => {},
       () => {},
     );
-    Object.assign(audio, { ctx, started: true, master: {} });
+    Object.assign(audio, { ctx, started: true, guitarGain: {} });
 
     await Reflect.get(audio, "loadGuitar").call(audio, ctx);
 

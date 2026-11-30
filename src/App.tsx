@@ -5,7 +5,13 @@ import { ActivityMenu } from "./components/ActivityMenu";
 import { FireAudio } from "./audio/fire-audio";
 import { safeStore } from "./core/storage";
 import { loadOrCreateIdentity, rerollIdentity } from "./core/identity";
-import { DEFAULT_VOLUME, loadVolume, saveVolume } from "./core/settings";
+import {
+  DEFAULT_VOLUME,
+  loadGuitarEnabled,
+  loadVolume,
+  saveGuitarEnabled,
+  saveVolume,
+} from "./core/settings";
 import { LogBook } from "./core/log-book";
 import { WishBook } from "./core/wish-book";
 import { remainingMs, formatRemaining } from "./core/cooldown";
@@ -63,6 +69,7 @@ export function App() {
     ),
   );
   const [volume, setVolume] = useState(() => loadVolume(store)),
+    [guitarOn, setGuitarOn] = useState(() => loadGuitarEnabled(store)),
     [now, setNow] = useState(Date.now),
     [modal, setModal] = useState<Modal>(null),
     [text, setText] = useState(""),
@@ -80,6 +87,12 @@ export function App() {
     saveVolume(store, value);
     audio.current?.setVolume(value);
   }
+  function changeGuitar() {
+    const next = !guitarOn;
+    setGuitarOn(next);
+    saveGuitarEnabled(store, next);
+    audio.current?.setGuitar(next);
+  }
   useEffect(() => {
     try {
       stage.current = new Stage(canvas.current!);
@@ -92,6 +105,7 @@ export function App() {
       );
     }
     audio.current = new FireAudio(() => setStatus("interrupted"), setNotice);
+    audio.current.setGuitar(guitarOn);
     audio.current.setRain(rain.on);
     const skyTimer = window.setInterval(
       () => stage.current?.updateSky(new Date()),
@@ -168,28 +182,38 @@ export function App() {
           <p>잠시, 아무것도 하지 않아도 괜찮아요.</p>
         </div>
       </header>
-      <div className="volume" role="group" aria-label="소리 조절">
+      <div className="audio-controls">
+        <div className="volume" role="group" aria-label="소리 조절">
+          <button
+            className="volume-mute"
+            aria-label="음소거"
+            aria-pressed={volume === 0}
+            title={volume === 0 ? "음소거 해제" : "음소거"}
+            onClick={() =>
+              changeVolume(volume === 0 ? volumeBeforeMute.current : 0)
+            }
+          >
+            <span aria-hidden="true">{volume === 0 ? "🔇" : "🔊"}</span>
+          </button>
+          <input
+            className="volume-range"
+            aria-label="볼륨"
+            type="range"
+            min="0"
+            max="1"
+            step="0.01"
+            value={volume}
+            onChange={(e) => changeVolume(Number(e.target.value))}
+          />
+        </div>
         <button
-          className="volume-mute"
-          aria-label="음소거"
-          aria-pressed={volume === 0}
-          title={volume === 0 ? "음소거 해제" : "음소거"}
-          onClick={() =>
-            changeVolume(volume === 0 ? volumeBeforeMute.current : 0)
-          }
+          className="guitar-toggle"
+          aria-pressed={guitarOn}
+          title={guitarOn ? "기타 끄기" : "기타 켜기"}
+          onClick={changeGuitar}
         >
-          <span aria-hidden="true">{volume === 0 ? "🔇" : "🔊"}</span>
+          {guitarOn ? "🎸 기타 켜짐" : "🎸 기타 꺼짐"}
         </button>
-        <input
-          className="volume-range"
-          aria-label="볼륨"
-          type="range"
-          min="0"
-          max="1"
-          step="0.01"
-          value={volume}
-          onChange={(e) => changeVolume(Number(e.target.value))}
-        />
       </div>
       <ActivityMenu>
         <button

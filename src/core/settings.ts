@@ -11,3 +11,9 @@ export function loadVolume(store: Store) {
 export function saveVolume(store: Store, v: number) {
   store.set("fire-mung:volume", String(Math.min(1, Math.max(0, v))));
 }
+export function loadGuitarEnabled(store: Store) {
+  return store.get("fire-mung:guitar") !== "false";
+}
+export function saveGuitarEnabled(store: Store, enabled: boolean) {
+  store.set("fire-mung:guitar", String(enabled));
+}

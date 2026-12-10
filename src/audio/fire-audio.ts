@@ -4,7 +4,6 @@ import { LoopLayer, CRICKET_MIX } from "./loop-layer";
 import { boostRamps, firstGust, nextGust } from "./schedule";
 import { volumeToGain } from "../core/settings";
 const RAIN_MIX = 0.9;
-const GUITAR_TRACKS = ["guitar.m4a", "guitar-2.m4a"];
 /** Wind gust level in the mix. */
 export const WIND_MIX = 0;
 /** Layout of wind-gusts.m4a: six seven-second gusts in 7.5-second slots. */
@@ -21,9 +20,8 @@ export class FireAudio {
   private cricketGain: GainNode | null = null;
   private guitarGain: GainNode | null = null;
   private guitarOn = true;
-  private guitarTracks: AudioBuffer[] = [];
+  private guitarBuffer: AudioBuffer | null = null;
   private guitarSource: AudioBufferSourceNode | null = null;
-  private lastGuitarTrack = -1;
   private windGain: GainNode | null = null;
   private windBuffer: AudioBuffer | null = null;
   private windStarted = false;
@@ -156,39 +154,27 @@ export class FireAudio {
   }
   /** Optional accompaniment: failure never blocks the campfire. */
   private async loadGuitar(ctx: AudioContext): Promise<void> {
-    const tracks = await Promise.allSettled(
-      GUITAR_TRACKS.map(async (name) => {
-        const response = await fetch(`${import.meta.env.BASE_URL}audio/${name}`);
-        if (!response.ok) throw Error("기타 음원을 불러오지 못했어요.");
-        return ctx.decodeAudioData(await response.arrayBuffer());
-      }),
-    );
-    if (this.ctx !== ctx || !this.started) return;
-    this.guitarTracks = tracks.flatMap((track) =>
-      track.status === "fulfilled" ? [track.value] : [],
-    );
-    this.playGuitar();
+    try {
+      const response = await fetch(`${import.meta.env.BASE_URL}audio/guitar-2.m4a`);
+      if (!response.ok) throw Error("기타 음원을 불러오지 못했어요.");
+      const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+      if (this.ctx !== ctx || !this.started) return;
+      this.guitarBuffer = buffer;
+      this.playGuitar();
+    } catch (error) {
+      if (this.ctx === ctx) console.warn("guitar unavailable", error);
+    }
   }
-  private playGuitar(delay = 0.15): void {
-    const { ctx, guitarGain, guitarOn, guitarTracks, lastGuitarTrack } = this;
-    const count = guitarTracks.length;
-    if (!ctx || !guitarGain || !guitarOn || !count || this.guitarSource) return;
+  private playGuitar(): void {
+    const { ctx, guitarGain, guitarOn, guitarBuffer } = this;
+    if (!ctx || !guitarGain || !guitarOn || !guitarBuffer || this.guitarSource) return;
 
-    const skipLast = count > 1 && lastGuitarTrack >= 0;
-    let index = Math.floor(Math.random() * (skipLast ? count - 1 : count));
-    if (skipLast && index >= lastGuitarTrack) index++;
-    this.lastGuitarTrack = index;
     const source = ctx.createBufferSource();
-    source.buffer = guitarTracks[index];
+    source.buffer = guitarBuffer;
+    source.loop = true;
     source.connect(guitarGain);
-    source.onended = () => {
-      source.disconnect();
-      if (this.guitarSource !== source) return;
-      this.guitarSource = null;
-      this.playGuitar(0);
-    };
     this.guitarSource = source;
-    source.start(ctx.currentTime + delay);
+    source.start(ctx.currentTime + 0.15);
   }
   private stopGuitar(): void {
     const source = this.guitarSource;
@@ -304,8 +290,7 @@ export class FireAudio {
   private closeContext() {
     this.started = false;
     this.stopGuitar();
-    this.guitarTracks = [];
-    this.lastGuitarTrack = -1;
+    this.guitarBuffer = null;
     this.windSources.forEach((source) => {
       source.onended = null;
       source.stop();

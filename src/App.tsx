@@ -92,11 +92,12 @@ export function App() {
     setGuitarOn(next);
     saveGuitarEnabled(store, next);
     audio.current?.setGuitar(next);
+    stage.current?.setGuitar(next);
   }
   useEffect(() => {
     try {
       stage.current = new Stage(canvas.current!);
-      stage.current.setSelf(identity);
+      stage.current.setGuitar(guitarOn);
       stage.current.setRain(rain);
     } catch (e) {
       console.error(e);

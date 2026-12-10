@@ -375,7 +375,7 @@ function onGuitar(x: number, y = 0, dz = 0): V3 {
  * A seated camper with an acoustic guitar on their lap: right hand over the
  * soundhole, left hand on the neck.
  */
-export function createCharacter(a: Appearance): Actor {
+export function createCharacter(a: Appearance): Actor & { setGuitar(on: boolean): void } {
   const root = new THREE.Group();
   const skin = mat(a.skin, 0.65);
   const shirt = mat(a.shirt, 0.9);
@@ -432,7 +432,7 @@ export function createCharacter(a: Appearance): Actor {
 
   // Camper's right (-x) drapes over the lower bout and strums at the
   // soundhole's lower edge; the left (+x) cradles the neck from below.
-  const arms: Array<{ shoulder: V3; elbow: V3; hand: V3 }> = [
+  const playingPose: Array<{ shoulder: V3; elbow: V3; hand: V3 }> = [
     {
       shoulder: [-0.3, 1.0, 0.02],
       elbow: [-0.52, 0.94, 0.47],
@@ -444,27 +444,50 @@ export function createCharacter(a: Appearance): Actor {
       hand: onGuitar(0.74, -0.085, 0.03),
     },
   ];
-  for (const { shoulder, elbow, hand } of arms) {
-    torso.add(limb(shoulder, elbow, 0.085, shirt));
-    const toHand = new THREE.Vector3(...hand).sub(
-      new THREE.Vector3(...elbow),
-    );
-    const wrist = new THREE.Vector3(...hand).addScaledVector(
-      toHand.clone().normalize(),
-      -0.07,
-    );
-    torso.add(limb(elbow, wrist.toArray() as V3, 0.075, shirt));
-    const cuff = new THREE.Mesh(
-      new THREE.TorusGeometry(0.07, 0.022, 6, 14),
-      trim,
-    );
-    cuff.position.copy(wrist);
-    cuff.quaternion.setFromUnitVectors(
-      new THREE.Vector3(0, 0, 1),
-      toHand.normalize(),
-    );
-    torso.add(cuff, blob(0.078, hand, skin, [1, 1.05, 0.8]));
+  function createArms(pose: typeof playingPose) {
+    const group = new THREE.Group();
+    for (const { shoulder, elbow, hand } of pose) {
+      group.add(limb(shoulder, elbow, 0.085, shirt));
+      const toHand = new THREE.Vector3(...hand).sub(
+        new THREE.Vector3(...elbow),
+      );
+      const wrist = new THREE.Vector3(...hand).addScaledVector(
+        toHand.clone().normalize(),
+        -0.07,
+      );
+      group.add(limb(elbow, wrist.toArray() as V3, 0.075, shirt));
+      const cuff = new THREE.Mesh(
+        new THREE.TorusGeometry(0.07, 0.022, 6, 14),
+        trim,
+      );
+      cuff.position.copy(wrist);
+      cuff.quaternion.setFromUnitVectors(
+        new THREE.Vector3(0, 0, 1),
+        toHand.normalize(),
+      );
+      group.add(cuff, blob(0.078, hand, skin, [1, 1.05, 0.8]));
+    }
+    return group;
   }
+  const playingArms = createArms(playingPose);
+  const restingArms = createArms(playingPose.map(({ shoulder }) => {
+    const side = Math.sign(shoulder[0]);
+    return {
+      shoulder,
+      elbow: [side * 0.34, 0.68, 0.13],
+      hand: [side * 0.18, 0.62, 0.36],
+    };
+  }));
+  restingArms.visible = false;
+  torso.add(playingArms, restingArms);
+
+  const standingTilt = Math.PI / 2 + 0.13;
+  guitar.position.set(0, 0, 0);
+  guitar.rotation.z = standingTilt;
+  const standingBounds = new THREE.Box3().setFromObject(guitar, true);
+  const standingAt: V3 = [0.71, -standingBounds.min.y, -0.25];
+  guitar.position.set(...GUITAR_AT);
+  guitar.rotation.z = GUITAR_TILT;
 
   for (const side of [-1, 1]) {
     root.add(
@@ -528,6 +551,13 @@ export function createCharacter(a: Appearance): Actor {
 
   return {
     group: root,
+    setGuitar(on) {
+      (on ? torso : root).add(guitar);
+      guitar.position.set(...(on ? GUITAR_AT : standingAt));
+      guitar.rotation.z = on ? GUITAR_TILT : standingTilt;
+      playingArms.visible = on;
+      restingArms.visible = !on;
+    },
     update(t) {
       const breath = Math.sin(t * 1.5);
       torso.scale.set(

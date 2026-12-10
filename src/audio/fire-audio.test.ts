@@ -113,49 +113,67 @@ describe("기타 반주", () => {
     expect(targets).toEqual([0, 1]);
   });
 
-  it("불이 시작된 뒤 선택적으로 기타 반복 레이어를 시작한다", async () => {
-    const starts: number[] = [];
-    const param = {
-      setValueCurveAtTime() {},
-    };
-    const ctx = {
-      currentTime: 4,
-      decodeAudioData: async () => ({ duration: 141.594 }),
-      createGain: () => ({
-        gain: param,
-        connect(node: unknown) {
-          return node;
+  it.each([0, 0.9])(
+    "첫 곡을 무작위로 골라 겹치지 않게 재생한다 (%s)",
+    async (random) => {
+      const sources: Array<{
+        buffer: unknown;
+        onended: (() => void) | null;
+        stop: ReturnType<typeof vi.fn>;
+      }> = [];
+      const first = { duration: 141.594 };
+      const second = { duration: 141.096 };
+      const ctx = {
+        currentTime: 4,
+        decodeAudioData: async (data: ArrayBuffer) =>
+          data.byteLength === 1 ? first : second,
+        createBufferSource() {
+          const source = {
+            buffer: null,
+            onended: null,
+            connect: vi.fn(),
+            disconnect: vi.fn(),
+            start: vi.fn(),
+            stop: vi.fn(),
+          };
+          sources.push(source);
+          return source;
         },
-        disconnect() {},
-      }),
-      createBufferSource() {
-        return {
-          buffer: null,
-          onended: null,
-          connect(node: unknown) {
-            return node;
-          },
-          disconnect() {},
-          start(at: number) {
-            starts.push(at);
-          },
-          stop() {},
-        };
-      },
-    };
-    vi.stubGlobal("fetch", async () => ({
-      ok: true,
-      arrayBuffer: async () => new ArrayBuffer(1),
-    }));
-    const audio = new FireAudio(
-      () => {},
-      () => {},
-    );
-    Object.assign(audio, { ctx, started: true, guitarGain: {} });
+      };
+      vi.spyOn(Math, "random").mockReturnValue(random);
+      vi.stubGlobal("fetch", async (url: string) => ({
+        ok: true,
+        arrayBuffer: async () =>
+          new ArrayBuffer(url.endsWith("guitar-2.m4a") ? 2 : 1),
+      }));
+      const audio = new FireAudio(
+        () => {},
+        () => {},
+      );
+      Object.assign(audio, {
+        ctx,
+        started: true,
+        guitarGain: { gain: { setTargetAtTime: vi.fn() } },
+      });
 
-    await Reflect.get(audio, "loadGuitar").call(audio, ctx);
+      audio.setGuitar(false);
+      await Reflect.get(audio, "loadGuitar").call(audio, ctx);
+      expect(sources).toHaveLength(0);
 
-    expect(starts).toHaveLength(2);
-    expect(starts[0]).toBeCloseTo(4.15);
-  });
+      audio.setGuitar(true);
+      expect(sources).toHaveLength(1);
+      expect(sources[0].buffer).toBe(random === 0 ? first : second);
+      sources[0].onended?.();
+      expect(sources).toHaveLength(2);
+      expect(sources[1].buffer).toBe(random === 0 ? second : first);
+
+      audio.setGuitar(false);
+      expect(sources[1].stop).toHaveBeenCalledOnce();
+      sources[1].onended?.();
+      expect(sources).toHaveLength(2);
+      audio.setGuitar(true);
+      expect(sources).toHaveLength(3);
+      expect(sources[2].buffer).toBe(sources[0].buffer);
+    },
+  );
 });

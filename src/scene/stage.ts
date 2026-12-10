@@ -17,7 +17,6 @@ import { createDog } from "./dog";
 import { HORIZON, createEnvironment } from "./environment";
 import { createFire } from "./fire";
 import { createCookfire } from "./cookfire";
-import type { Actor } from "./parts";
 import { createSky, type Sky } from "./sky";
 import { createMarshmallowSkewers } from "./marshmallow";
 import { RUG_THICKNESS, createRug } from "./rug";
@@ -61,7 +60,8 @@ export class Stage {
   private readonly cookfire = createCookfire();
   private readonly environment = createEnvironment();
   private readonly dog = createDog();
-  private self: Actor | null = null;
+  private self: ReturnType<typeof createCharacter> | null = null;
+  private guitarOn = true;
   private readonly seat = new THREE.Group();
   private readonly timer = new THREE.Timer();
   private sinceRender = 0;
@@ -155,12 +155,18 @@ export class Stage {
     this.renderer.setAnimationLoop(this.tick);
   }
 
+  setGuitar(on: boolean): void {
+    this.guitarOn = on;
+    this.self?.setGuitar(on);
+  }
+
   setSelf(identity: Identity): void {
     this.seat.children.slice().forEach((c) => {
       this.seat.remove(c);
       disposeTree(c);
     });
     this.self = createCharacter(identity.appearance);
+    this.self.setGuitar(this.guitarOn);
     this.self.group.traverse((o) => {
       // A part may opt out of casting by setting `userData.castShadow = false`.
       o.castShadow = o.userData.castShadow !== false;

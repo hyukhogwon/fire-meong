@@ -27,6 +27,7 @@ describe("어쿠스틱 기타를 든 캠퍼", () => {
     });
     const noShadow: THREE.Object3D[] = [];
     const hands: THREE.Mesh[] = [];
+    const restingHands: THREE.Mesh[] = [];
 
     camper.group.traverse((object) => {
       if (object.userData.castShadow === false) noShadow.push(object);
@@ -35,7 +36,7 @@ describe("어쿠스틱 기타를 든 캠퍼", () => {
         object.geometry instanceof THREE.SphereGeometry &&
         object.geometry.parameters.radius === 0.078
       )
-        hands.push(object);
+        (object.parent?.visible ? hands : restingHands).push(object);
     });
 
     expect(noShadow.length).toBeGreaterThan(60);
@@ -50,5 +51,23 @@ describe("어쿠스틱 기타를 든 캠퍼", () => {
       expect.closeTo(0.874, 3),
       expect.closeTo(0.35, 3),
     ]);
+    const guitar = noShadow[0];
+    const playingPosition = guitar.position.clone();
+    const playingParent = guitar.parent;
+    camper.setGuitar(false);
+    const bounds = new THREE.Box3().setFromObject(guitar, true);
+    expect(bounds.min.y).toBeCloseTo(0);
+    expect(bounds.min.x).toBeGreaterThan(0.45);
+    expect(bounds.max.y - bounds.min.y).toBeGreaterThan(1);
+    expect(guitar.parent).toBe(camper.group);
+    expect(hands[0].parent?.visible).toBe(false);
+    expect(restingHands).toHaveLength(2);
+    expect(restingHands[0].parent?.visible).toBe(true);
+
+    camper.setGuitar(true);
+    expect(guitar.parent).toBe(playingParent);
+    expect(guitar.position.toArray()).toEqual(playingPosition.toArray());
+    expect(hands[0].parent?.visible).toBe(true);
+    expect(restingHands[0].parent?.visible).toBe(false);
   });
 });
